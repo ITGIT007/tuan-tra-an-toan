@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="UTF-8">
-<meta name="build" content="461c33975718">
+<meta name="build" content="d2728e0e18ef">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#7a3a12">
 <title>Tuần Tra An Toàn – Tìm Và Xử Lý Chỗ Nguy Hiểm</title>
@@ -440,7 +440,7 @@ function tidyCard() {
   card.querySelectorAll('ul.how').forEach(u => { if (u.closest('details')) return; const d = document.createElement('details'); d.className = 'howd'; d.open = innerWidth >= 720 && innerHeight >= 820; d.innerHTML = '<summary>❓ Cách chơi</summary>'; u.replaceWith(d); d.appendChild(u); });
   const lv = card.querySelector('.lv'), cur = lv && lv.querySelector('.cur'); if (cur) requestAnimationFrame(() => { lv.style.scrollBehavior = 'auto'; lv.scrollTop = Math.max(0, cur.offsetTop - lv.offsetTop - lv.clientHeight / 2 + cur.offsetHeight / 2); lv.style.scrollBehavior = ''; });
 }
-function showCard(html) { stopAuto(); if (window.FX) FX.handStop(); card.innerHTML = html; screenEl.classList.remove('hidden'); card.scrollTop = 0; card.querySelectorAll('[data-act]').forEach(el => el.onclick = () => doAction(el.dataset.act, el)); const cb = $('optMusic'); if (cb) cb.onchange = () => setMusic(cb.checked); tidyCard(); setTimeout(armAuto, 0); }
+function showCard(html) { stopAuto(); if (window.FX) FX.handStop(); card.innerHTML = html; screenEl.classList.remove('hidden'); card.scrollTop = 0; card.querySelectorAll('[data-act]').forEach(el => el.onclick = () => doAction(el.dataset.act, el)); const cb = $('optMusic'); if (cb) cb.onchange = () => setMusic(cb.checked); tidyCard(); if (GAME.chOf) setTimeout(kitLastCh, 0); setTimeout(armAuto, 0); }
 function hideCard() { stopAuto(); screenEl.classList.add('hidden'); }
 function showLoading(a, b) { showCard(`<h2>⏳ ${a}</h2>${b ? `<p class="sub">${b}</p>` : ''}`); }
 let toastT = null; function toast(html, ms) { const el = $('toast'); if (window.apfBong && typeof html === 'string' && /^(💡|🤔)/u.test(html)) html = `<span class="apfFace">${apfBong()}</span>` + html.replace(/^(💡|🤔)\s*/u, ''); el.innerHTML = html; el.classList.remove('dim'); el.classList.toggle('show', !!html); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), Math.min(ms || 3000, 4500)); }
@@ -448,7 +448,7 @@ let toastT = null; function toast(html, ms) { const el = $('toast'); if (window.
 const toastNear = (x, y, pad) => { const el = $('toast'); if (!el.classList.contains('show')) return false; const r = el.getBoundingClientRect(); return x > r.left - pad && x < r.right + pad && y > r.top - pad && y < r.bottom + pad; };
 setInterval(() => { const el = $('toast'); if (el.classList.contains('show')) el.classList.toggle('dim', toastNear(ptr.x, ptr.y, 36)); }, 80);
 addEventListener('pointerdown', e => { if (toastNear(e.clientX, e.clientY, 0)) { clearTimeout(toastT); $('toast').classList.remove('show'); } }, true);
-let hudS = ''; function setHud(html) { if (html === hudS && $('hudL').childElementCount) return; hudS = html; $('hudL').innerHTML = html; }
+let hudS = '', chS = -1; function setHud(html) { if (html === hudS && $('hudL').childElementCount) return; hudS = html; $('hudL').innerHTML = html; if (GAME.chOf && app === 'play' && typeof LV === 'number' && LV !== chS) { chS = LV; saveLS(GAME.id + '_ch', { i: +GAME.chOf(LV) }); } }
 function hudBottom(d) { const e = $('hud'), r = e && e.getBoundingClientRect(); return r && r.height ? r.bottom + (d == null ? 6 : d) : 60 * U; }
 let hudH0 = 0; if (window.ResizeObserver) new ResizeObserver(() => { const h = $('hud').getBoundingClientRect().height; if (Math.abs(h - hudH0) > 2) { hudH0 = h; document.documentElement.style.setProperty('--hudh', Math.round($('hud').getBoundingClientRect().bottom) + 'px'); if (app === 'play' && GAME.resize) GAME.resize(); } }).observe($('hud'));
 /* ---- Sao cho trang chủ + gợi ý 💡 dùng chung ---- */
@@ -464,7 +464,10 @@ let kitHinted = false, nudgeAt = 0;
 function kitNudge() { if (app !== 'play' || performance.now() - nudgeAt < 6000) return; nudgeAt = performance.now(); let n = null; try { n = GAME.nudge ? GAME.nudge() : null; } catch (e) { }
   toast('🤔 ' + (typeof n === 'string' && n ? n : 'Dừng lại một chút, quan sát thật kỹ rồi thử lại nhé!') + ' <small style="opacity:.75">(Cần thì bấm 💡)</small>', 5000); }
 function kitCap(s) { const r = kitHinted ? Math.min(s, 2) : s; if (window.apfCheer) setTimeout(() => { apfVibe([20, 40, 20, 40, 70]); apfCheer(r >= 3 ? 'Tuyệt vời! ⭐⭐⭐' : r === 2 ? 'Giỏi quá! ⭐⭐' : 'Cố lên nhé! ⭐'); }, 350); if (kitHinted && s > 2) setTimeout(() => toast('💡 Màn này đã dùng gợi ý nên được tối đa 2 sao. Chơi lại tự làm để lấy 3 sao nhé!', 4500), 900); kitHinted = false; return r; }
-function kitUnlocked(st, i) { return i === 0 || st[i - 1] > 0 || st[i] > 0 || (i <= 4 && st[0] >= 3); }
+/* GAME.chOf(i) = chủ đề của màn i. Màn đầu của mỗi chủ đề luôn mở; trong một chủ đề thì mở dần. */
+function kitUnlocked(st, i) { if (i === 0 || st[i - 1] > 0 || st[i] > 0 || (i <= 4 && st[0] >= 3)) return true; if (!GAME.chOf) return false; const c = GAME.chOf(i); let j = i - 1; while (j >= 0 && GAME.chOf(j) !== c) j--; return j < 0 || st[j] > 0; }
+function kitPickCh() { const L = [...card.querySelectorAll('.lv [data-act=lv]:not(.hide):not(.lock)')], d = L.find(e => !(prog.stars[+e.dataset.i] > 0)) || L[0]; if (d && GAME.action) GAME.action('lv', d); }
+function kitLastCh() { if (!GAME.chOf || app === 'play' || screenEl.classList.contains('hidden') || !card.querySelector('.lv [data-act=lv]')) return; const k = loadLS(GAME.id + '_ch', { i: -1 }).i, b = card.querySelector(`.chs [data-act=chap][data-i="${k}"]`); if (!b) return; if (!b.classList.contains('on') || +GAME.chOf(GAME.sel || 0) !== k) GAME.action('chap', b); kitPickCh(); }
 function kitGood() { if (window.apfVibe) apfVibe(14); missN = 0; idleT = 0; $('btnHint').classList.remove('pulse'); }
 function showHint(auto) { if (app !== 'play') return; if (!auto) kitHinted = true; kitSfx.click(); $('btnHint').classList.remove('pulse'); idleT = 0;
   let h = GAME.hint ? GAME.hint() : GAME.tutorial ? GAME.tutorial() : null; if (h === false) return; if (typeof h === 'string') return toast('💡 ' + h, 5000);
@@ -501,6 +504,7 @@ function doAction(act, el) {
     }); return;
   }
   if (GAME.action) GAME.action(act, el);
+  if (act === 'chap' && GAME.chOf && card.querySelector('.lv [data-act=lv]')) { saveLS(GAME.id + '_ch', { i: +el.dataset.i }); kitPickCh(); }
 }
 function beginPlay() { hideCard(); audio(); startMusic(); $('hud').classList.remove('hidden'); app = 'play'; GAME.start(); if (window.FX && GAME.amb) FX.amb(GAME.amb); if (window.FX && GAME.tutorial) FX.handOnce(GAME.id, GAME.tutorial, { icon: ctlMode === 'camera' ? '☝️' : '👆' }); }
 function pauseMenu() { if (app !== 'play') return; app = 'pause'; showCard(`<h2>⏸ Tạm dừng</h2><div class="row"><button class="btn" data-act="resume">▶ Tiếp tục</button>${GAME.pauseExtra ? GAME.pauseExtra() : ''}<button class="btn ghost" data-act="menu">☰ Menu</button></div><div class="pz"><button class="btn ghost" id="pzMusic">${opts.music ? '🎵 Nhạc: bật' : '🎵 Nhạc: tắt'}</button><button class="btn ghost" id="pzMute">${muted ? '🔇 Âm thanh: tắt' : '🔊 Âm thanh: bật'}</button></div>`);
@@ -1468,7 +1472,7 @@ function nextAct() {
   if (s.k === 'slide' || s.k === 'turn') { const a = toS(...w2(s.h, ...handleAt(s))), b = toS(...w2(s.h, ...s.b)); if (s.k === 'slide' && s.ext) { const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, w = s.ext * view.s; if (d < w && (s.p || 0) < 0.5) return { k: 'drag', from: a, to: [a[0] + (b[0] - a[0]) / d * w, a[1] + (b[1] - a[1]) / d * w] }; } return { k: 'drag', from: a, to: b }; }
   if (s.ps) { const p = s.ps.find(p => !p.done && !p.bad); if (!p || p.back) return { k: 'wait' }; const m = p.mid || [(p.b[0] + p.b[2]) / 2, (p.b[1] + p.b[3]) / 2], from = toS(...w2(p.h, p.x + m[0], p.y + m[1])); let T; if (p.cloth) { const b = s.bl.find(b => b.on); T = { h: s.h, x: b.x, y: b.y }; } else T = s.zones ? s.zones.find(z => z.ok) : p.to; return { k: 'drag', from, to: toS(...w2(T.h, T.x + m[0], T.y + m[1])) }; }
   return { k: 'wait' }; }
-const GAME = {
+const GAME = { chOf: i => LEVELS[i].ch,
   id: 'ttat', title: '🦺 TUẦN TRA AN TOÀN', hands: 1, tempo: 92, player: 'Đội viên an toàn', boardTitle: 'Tổng điểm tuần tra', fmt: s => s + ' điểm', amb: 'kitchen', voice: ['marimba', 'pent', 62], 
   camHint: '☝️ Đưa kính lúp soi cảnh · 🤏 chụm tay để chọn, giữ chụm để kéo',
   tutorial: () => { const n = nextAct(); return n && n.k === 'tap' ? [{ from: () => [FR.x + FR.w * 0.2, FR.y + FR.h * 0.35], to: () => [FR.x + FR.w * 0.7, FR.y + FR.h * 0.5], kind: 'drag', text: '🔎 Đưa kính lúp soi khắp cảnh' }, { from: () => { const m = nextAct(); return m && m.at || n.at; }, kind: 'tap', text: '👆 Thấy chỗ nguy hiểm thì chạm vào' }] : []; },
